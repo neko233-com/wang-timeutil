@@ -1,0 +1,37 @@
+import "../src/lib.wang" as timeutil;
+
+@Test
+fn leap_years_and_month_days() {
+    Assert(timeutil.IsLeapYear(2000));
+    Assert(!timeutil.IsLeapYear(1900));
+    Assert(timeutil.IsLeapYear(2024));
+    AssertEq(timeutil.DaysInMonth(2024, 2), 29);
+    AssertEq(timeutil.DaysInMonth(2023, 2), 28);
+    AssertEq(timeutil.DaysInMonth(2023, 4), 30);
+    AssertEq(timeutil.DaysInMonth(2023, 12), 31);
+    AssertEq(timeutil.DaysInMonth(2023, 13), 0);
+}
+
+@Test
+fn parses_compound_durations() {
+    AssertEq(timeutil.ParseDuration("500ms"), 500);
+    AssertEq(timeutil.ParseDuration("1h30m"), 5400000);
+    AssertEq(timeutil.ParseDuration("2d4h"), 187200000);
+    AssertEq(timeutil.ParseDuration("90s"), 90000);
+}
+
+@Test
+fn rejects_bad_durations() {
+    AssertEq(timeutil.ParseDuration(""), -1);
+    AssertEq(timeutil.ParseDuration("abc"), -1);
+    AssertEq(timeutil.ParseDuration("10x"), -1);
+    AssertEq(timeutil.ParseDuration("1h30"), -1);
+}
+
+@Test
+fn formats_durations() {
+    AssertEq(timeutil.FormatDuration(500), "500ms");
+    AssertEq(timeutil.FormatDuration(5400000), "1h30m");
+    AssertEq(timeutil.FormatDuration(90061001), "1d1h1m1s1ms");
+    AssertEq(timeutil.FormatDuration(0), "0ms");
+}
