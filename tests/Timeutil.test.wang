@@ -1,64 +1,80 @@
-import "../src/lib.wang" as timeutil;
+import "../src/TimeUtil.wang" as TimeUtil;
 
 @Test
 fn leap_years_and_month_days() {
-    Assert(timeutil.IsLeapYear(2000));
-    Assert(!timeutil.IsLeapYear(1900));
-    Assert(timeutil.IsLeapYear(2024));
-    AssertEq(timeutil.DaysInMonth(2024, 2), 29);
-    AssertEq(timeutil.DaysInMonth(2023, 2), 28);
-    AssertEq(timeutil.DaysInMonth(2023, 4), 30);
-    AssertEq(timeutil.DaysInMonth(2023, 12), 31);
-    AssertEq(timeutil.DaysInMonth(2023, 13), 0);
+    Assert(TimeUtil.IsLeapYear(2000));
+    Assert(!TimeUtil.IsLeapYear(1900));
+    Assert(TimeUtil.IsLeapYear(2024));
+    AssertEq(TimeUtil.DaysInMonth(2024, 2), 29);
+    AssertEq(TimeUtil.DaysInMonth(2023, 2), 28);
+    AssertEq(TimeUtil.DaysInMonth(2023, 4), 30);
+    AssertEq(TimeUtil.DaysInMonth(2023, 12), 31);
+    AssertEq(TimeUtil.DaysInMonth(2023, 13), 0);
 }
 
 @Test
 fn parses_compound_durations() {
-    AssertEq(timeutil.ParseDuration("500ms"), 500);
-    AssertEq(timeutil.ParseDuration("1h30m"), 5400000);
-    AssertEq(timeutil.ParseDuration("2d4h"), 187200000);
-    AssertEq(timeutil.ParseDuration("90s"), 90000);
+    AssertEq(TimeUtil.ParseDuration("500ms"), 500);
+    AssertEq(TimeUtil.ParseDuration("1h30m"), 5400000);
+    AssertEq(TimeUtil.ParseDuration("2d4h"), 187200000);
+    AssertEq(TimeUtil.ParseDuration("90s"), 90000);
 }
 
 @Test
 fn rejects_bad_durations() {
-    AssertEq(timeutil.ParseDuration(""), -1);
-    AssertEq(timeutil.ParseDuration("abc"), -1);
-    AssertEq(timeutil.ParseDuration("10x"), -1);
-    AssertEq(timeutil.ParseDuration("1h30"), -1);
+    AssertEq(TimeUtil.ParseDuration(""), -1);
+    AssertEq(TimeUtil.ParseDuration("abc"), -1);
+    AssertEq(TimeUtil.ParseDuration("10x"), -1);
+    AssertEq(TimeUtil.ParseDuration("1h30"), -1);
 }
 
 @Test
 fn formats_durations() {
-    AssertEq(timeutil.FormatDuration(500), "500ms");
-    AssertEq(timeutil.FormatDuration(5400000), "1h30m");
-    AssertEq(timeutil.FormatDuration(90061001), "1d1h1m1s1ms");
-    AssertEq(timeutil.FormatDuration(0), "0ms");
+    AssertEq(TimeUtil.FormatDuration(500), "500ms");
+    AssertEq(TimeUtil.FormatDuration(5400000), "1h30m");
+    AssertEq(TimeUtil.FormatDuration(90061001), "1d1h1m1s1ms");
+    AssertEq(TimeUtil.FormatDuration(0), "0ms");
 }
 
 @Test
 fn civil_dates_roundtrip_and_weekdays() {
-    AssertEq(timeutil.DaysFromCivil(1970, 1, 1), 0);
-    AssertEq(timeutil.DaysFromCivil(2000, 3, 1), 11017);
-    let d = timeutil.CivilFromDays(timeutil.DaysFromCivil(2024, 2, 29));
+    AssertEq(TimeUtil.DaysFromCivil(1970, 1, 1), 0);
+    AssertEq(TimeUtil.DaysFromCivil(2000, 3, 1), 11017);
+    const d = TimeUtil.CivilFromDays(TimeUtil.DaysFromCivil(2024, 2, 29));
     AssertEq(d.Year, 2024);
     AssertEq(d.Month, 2);
     AssertEq(d.Day, 29);
-    AssertEq(timeutil.Weekday(1970, 1, 1), 4);
-    AssertEq(timeutil.Weekday(2024, 2, 29), 4);
-    let pre = timeutil.CivilFromDays(timeutil.DaysFromCivil(1969, 12, 31));
+    AssertEq(TimeUtil.Weekday(1970, 1, 1), 4);
+    AssertEq(TimeUtil.Weekday(2024, 2, 29), 4);
+    const pre = TimeUtil.CivilFromDays(TimeUtil.DaysFromCivil(1969, 12, 31));
     AssertEq(pre.Year, 1969);
     AssertEq(pre.Month, 12);
     AssertEq(pre.Day, 31);
-    AssertEq(timeutil.Weekday(1969, 12, 31), 3);
-    AssertEq(timeutil.FormatDate(2024, 2, 5), "2024-02-05");
-    let p = timeutil.ParseDate("2024-02-29");
+    AssertEq(TimeUtil.Weekday(1969, 12, 31), 3);
+    AssertEq(TimeUtil.FormatDate(2024, 2, 5), "2024-02-05");
+    const p = TimeUtil.ParseDate("2024-02-29");
     AssertEq(p.Year, 2024);
     AssertEq(p.Month, 2);
     AssertEq(p.Day, 29);
-    AssertEq(timeutil.ParseDate("2023-02-29").Year, 0);
-    AssertEq(timeutil.ParseDate("2024-2-01").Year, 0);
-    AssertEq(timeutil.ParseDate("2024-13-01").Year, 0);
-    Assert(!timeutil.IsValidDate(2023, 2, 29));
-    Assert(timeutil.IsValidDate(2000, 2, 29));
+    AssertEq(TimeUtil.ParseDate("2023-02-29").Year, 0);
+    AssertEq(TimeUtil.ParseDate("2024-2-01").Year, 0);
+    AssertEq(TimeUtil.ParseDate("2024-13-01").Year, 0);
+    Assert(!TimeUtil.IsValidDate(2023, 2, 29));
+    Assert(TimeUtil.IsValidDate(2000, 2, 29));
+}
+
+@Test
+fn overflow_and_civil_boundaries() {
+    AssertEq(TimeUtil.ParseDuration("9223372036854775807ms"), 9223372036854775807);
+    AssertEq(TimeUtil.ParseDuration("9223372036854775808ms"), -1);
+    AssertEq(TimeUtil.ParseDuration("9223372036854775807s"), -1);
+    AssertEq(TimeUtil.ParseDuration("9223372036854775807ms1ms"), -1);
+    AssertEq(TimeUtil.FormatDuration(-9223372036854775807 - 1), "-106751991167d7h12m55s808ms");
+    AssertEq(TimeUtil.ParseDate("20a4-02-01").Year, 0);
+    AssertEq(TimeUtil.ParseDate("0000-01-01").Year, 0);
+    AssertEq(TimeUtil.FormatDate(1,1,1), "0001-01-01");
+    AssertEq(TimeUtil.DaysFromCivil(1,1,1), -719162);
+    AssertEq(TimeUtil.DaysFromCivil(9999,12,31), 2932896);
+    AssertEq(TimeUtil.CivilFromDays(2932897).Year, 0);
+    AssertEq(TimeUtil.Weekday(2023,2,29), -1);
 }

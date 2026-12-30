@@ -1,7 +1,7 @@
 [package]
 name = "wang-timeutil"
-version = "0.1.0"
-entry = "src/lib.wang"
+version = "0.2.0"
+entry = "src/TimeUtil.wang"
 description = "Duration parse/format, leap-year and days-in-month helpers for Wang"
 authors = ["Neko"]
 

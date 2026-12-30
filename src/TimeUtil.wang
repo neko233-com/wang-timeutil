@@ -24,16 +24,18 @@ fn UnitMs(unit: string) -> int64 {
 
 // Parses durations like "1h30m", "500ms", "2d4h". Returns -1 on bad input.
 pub fn ParseDuration(text: string) -> int64 {
-    let s: string = text.Trim();
-    if (s == "") { return -1; }
+    const s: string = text.Trim();
+    if (s == "" || s.Len() > 256) { return -1; }
     var total: int64 = 0;
     var number: int64 = 0;
     var digits: int64 = 0;
     var i: int64 = 0;
     while (i < s.Len()) {
-        let c: string = s.Substr(i as int32, 1);
+        const c: string = s.Substr(i as int32, 1);
         if (c >= "0" && c <= "9") {
-            number = number * 10 + (c.ToInt() as int64);
+            const digit: int64 = c.ToInt() as int64;
+            if (number > (9223372036854775807 - digit) / 10) { return -1; }
+            number = number * 10 + digit;
             digits += 1;
             i += 1;
             continue;
@@ -44,8 +46,9 @@ pub fn ParseDuration(text: string) -> int64 {
             unit = "ms";
             i += 1;
         }
-        let factor: int64 = UnitMs(unit);
+        const factor: int64 = UnitMs(unit);
         if (factor == 0) { return -1; }
+        if (number > (9223372036854775807 - total) / factor) { return -1; }
         total += number * factor;
         number = 0;
         digits = 0;
@@ -56,42 +59,45 @@ pub fn ParseDuration(text: string) -> int64 {
 }
 
 pub fn FormatDuration(ms: int64) -> string {
-    if (ms < 0) { return "-" + FormatDuration(-ms); }
     var rest: int64 = ms;
+    // Work in the negative domain so INT64_MIN never needs negation.
+    if (rest > 0) { rest = -rest; }
     var out: string = "";
-    let d: int64 = rest / 86400000;
+    const d: int64 = -(rest / 86400000);
     rest = rest % 86400000;
-    let h: int64 = rest / 3600000;
+    const h: int64 = -(rest / 3600000);
     rest = rest % 3600000;
-    let m: int64 = rest / 60000;
+    const m: int64 = -(rest / 60000);
     rest = rest % 60000;
-    let sec: int64 = rest / 1000;
-    let milli: int64 = rest % 1000;
+    const sec: int64 = -(rest / 1000);
+    const milli: int64 = -(rest % 1000);
     if (d > 0) { out += ToString(d) + "d"; }
     if (h > 0) { out += ToString(h) + "h"; }
     if (m > 0) { out += ToString(m) + "m"; }
     if (sec > 0) { out += ToString(sec) + "s"; }
     if (milli > 0 || out == "") { out += ToString(milli) + "ms"; }
+    if (ms < 0) { return "-" + out; }
     return out;
 }
 
 // ---- Civil date helpers (proleptic Gregorian; no timezone database) ----
 
 pub fn IsValidDate(year: int64, month: int64, day: int64) -> bool {
-    if (month < 1 || month > 12) { return false; }
+    if (year < 1 || year > 9999 || month < 1 || month > 12) { return false; }
     return day >= 1 && day <= DaysInMonth(year, month);
 }
 
 // Days since 1970-01-01 (can be negative).
 pub fn DaysFromCivil(year: int64, month: int64, day: int64) -> int64 {
+    if (!IsValidDate(year, month, day)) { return -9223372036854775807 - 1; }
     var y: int64 = year;
     if (month <= 2) { y -= 1; }
-    let era: int64 = y / 400;
-    let yoe: int64 = y - era * 400;
+    const era: int64 = y / 400;
+    const yoe: int64 = y - era * 400;
     var mp: int64 = month - 3;
     if (mp < 0) { mp += 12; }
-    let doy: int64 = (153 * mp + 2) / 5 + day - 1;
-    let doe: int64 = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const doy: int64 = (153 * mp + 2) / 5 + day - 1;
+    const doe: int64 = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     return era * 146097 + doe - 719468;
 }
 
@@ -102,15 +108,16 @@ pub class CivilDate {
 }
 
 pub fn CivilFromDays(days: int64) -> CivilDate {
+    if (days < -719162 || days > 2932896) { return new CivilDate { Year: 0, Month: 0, Day: 0 }; }
     var z: int64 = days + 719468;
     var era: int64 = z / 146097;
     if (z < 0 && z % 146097 != 0) { era -= 1; }
-    let doe: int64 = z - era * 146097;
-    let yoe: int64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const doe: int64 = z - era * 146097;
+    const yoe: int64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     var y: int64 = yoe + era * 400;
-    let doy: int64 = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp: int64 = (5 * doy + 2) / 153;
-    let d: int64 = doy - (153 * mp + 2) / 5 + 1;
+    const doy: int64 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const mp: int64 = (5 * doy + 2) / 153;
+    const d: int64 = doy - (153 * mp + 2) / 5 + 1;
     var m: int64 = mp + 3;
     if (m > 12) { m -= 12; }
     if (m <= 2) { y += 1; }
@@ -119,7 +126,8 @@ pub fn CivilFromDays(days: int64) -> CivilDate {
 
 // 0=Sunday ... 6=Saturday
 pub fn Weekday(year: int64, month: int64, day: int64) -> int64 {
-    let days: int64 = DaysFromCivil(year, month, day);
+    if (!IsValidDate(year, month, day)) { return -1; }
+    const days: int64 = DaysFromCivil(year, month, day);
     var w: int64 = (days + 4) % 7;
     if (w < 0) { w += 7; }
     return w;
@@ -131,21 +139,31 @@ fn Pad2(n: int64) -> string {
 }
 
 pub fn FormatDate(year: int64, month: int64, day: int64) -> string {
-    return ToString(year) + "-" + Pad2(month) + "-" + Pad2(day);
+    if (!IsValidDate(year, month, day)) { return ""; }
+    var y: string = ToString(year);
+    while (y.Len() < 4) { y = "0" + y; }
+    return y + "-" + Pad2(month) + "-" + Pad2(day);
 }
 
 // Parses strict YYYY-MM-DD. Returns InvalidDate (year=0) on bad input.
 pub fn ParseDate(text: string) -> CivilDate {
-    let bad = new CivilDate { Year: 0, Month: 0, Day: 0 };
+    const bad = new CivilDate { Year: 0, Month: 0, Day: 0 };
     if (text.Len() != 10) { return bad; }
     if (text.Substr(4, 1) != "-" || text.Substr(7, 1) != "-") { return bad; }
-    let ys: string = text.Substr(0, 4);
-    let ms: string = text.Substr(5, 2);
-    let ds: string = text.Substr(8, 2);
-    if (!(ys >= "0000" && ys <= "9999") || !(ms >= "01" && ms <= "12") || !(ds >= "01" && ds <= "31")) { return bad; }
-    let y: int64 = ys.ToI64();
-    let m: int64 = ms.ToI64();
-    let d: int64 = ds.ToI64();
+    const ys: string = text.Substr(0, 4);
+    const ms: string = text.Substr(5, 2);
+    const ds: string = text.Substr(8, 2);
+    var i: int32 = 0;
+    while (i < 10) {
+        if (i != 4 && i != 7) {
+            const c: string = text.Substr(i, 1);
+            if (c < "0" || c > "9") { return bad; }
+        }
+        i += 1;
+    }
+    const y: int64 = ys.ToI64();
+    const m: int64 = ms.ToI64();
+    const d: int64 = ds.ToI64();
     if (!IsValidDate(y, m, d)) { return bad; }
     return new CivilDate { Year: y, Month: m, Day: d };
 }
